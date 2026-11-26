@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo ao IBGE</title>
+<meta name="description" content="Cronograma de estudos do concurso IBGE Recenseador para Luis, Iris e William.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232e9e6b'/%3E%3Cpath d='M28 54l15 15 29-34' fill='none' stroke='white' stroke-width='11' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">✓</span>
+      <div>
+        <h1>Rumo ao IBGE</h1>
+        <p id="countdown" class="sub"></p>
+      </div>
+    </div>
+    <div class="who" id="who" role="group" aria-label="Quem está estudando"></div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="hoje" class="on">Hoje</button>
+    <button role="tab" data-tab="cron">Cronograma</button>
+    <button role="tab" data-tab="painel">Meu painel</button>
+    <button role="tab" data-tab="rank">Ranking</button>
+    <button role="tab" data-tab="config">Ajustes</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="v-hoje" class="view"></section>
+  <section id="v-cron" class="view" hidden></section>
+  <section id="v-painel" class="view" hidden></section>
+  <section id="v-rank" class="view" hidden></section>
+  <section id="v-config" class="view" hidden></section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="modal" class="modal" hidden></div>
+
+<script src="js/chart.umd.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
