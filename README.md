@@ -1,4 +1,4 @@
-# Rumo ao IBGE — cronograma de estudos (Luis, Iris e William)
+# Rumo ao IBGE — cronograma de estudos (Luis, Iris, William e quem mais entrar)
 
 Site estático (HTML/CSS/JS puro) + uma função `/api/data` opcional para sincronizar os três.
 
@@ -14,3 +14,6 @@ Sem o passo 3 o site funciona normalmente; os dados ficam salvos no navegador de
 Tudo está em `js/data.js`: datas, assuntos, metas de questões, opções de Pomodoro e mensagens do dia.
 Os 30 tópicos de Conhecimentos Técnicos foram montados a partir dos Manuais do Recenseador de censos anteriores:
 ajuste os títulos conforme o sumário da apostila oficial da Cesgranrio.
+
+## Perfis
+O site já vem com Luis, Iris e William. Qualquer pessoa cria um perfil novo pelo botão **+** no topo (nome, personagem animado e cor). Máximo de 8. Com o código da turma conectado (Ajustes), os perfis e o progresso aparecem para todos. Cada um edita ou exclui só o próprio perfil.

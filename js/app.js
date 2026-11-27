@@ -9,7 +9,11 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  const userById = (id) => D.USERS.find((u) => u.id === id);
+  const UI = window.UI;
+  const USERS = () => St.activeProfiles();
+  const userById = (id) => St.profile(id) || { id: '?', name: '?', color: '#888888', avatar: {} };
+  const av = (u, size) => UI.avatar(u.avatar, size || 32, u.color);
+  const ic = (n, sz, col) => UI.icon(n, sz, col);
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
   const pctTxt = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
   const fmtDay = (s) => { const d = D.parseYmd(s); return DOW[d.getDay()] + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -62,8 +66,9 @@
   function renderHeader() {
     const diff = Math.round((D.parseYmd(D.EXAM_DATE) - D.parseYmd(today())) / 86400000);
     $('#countdown').textContent = diff > 0 ? 'Faltam ' + diff + ' dias para a prova (31/01/2027)' : diff === 0 ? 'A PROVA É HOJE! Confie no seu preparo.' : 'Prova realizada. Boa sorte no resultado!';
-    $('#who').innerHTML = D.USERS.map((u) =>
-      '<button style="--c:' + u.color + '" data-who="' + u.id + '" aria-pressed="' + (meId() === u.id) + '">' + u.emoji + ' ' + u.name + '</button>').join('');
+    $('#who').innerHTML = USERS().map((u) =>
+      '<button style="--c:' + u.color + '" data-who="' + u.id + '" aria-pressed="' + (meId() === u.id) + '" title="' + u.name + '">' + av(u, 28) + '<span class="wn">' + u.name + '</span></button>').join('')
+      + (USERS().length < St.MAX_ACTIVE ? '<button class="addp" data-newprof="1" aria-label="Criar novo perfil" title="Criar novo perfil">' + ic('plus', 16) + '</button>' : '');
   }
 
   // ---------- pomodoro ----------
@@ -95,6 +100,7 @@
   function fmtMs(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
   function timerUI() {
     const p = planOf(timer.plan);
+    if (!timer.running && timer.mode === 'foco' && viewDay) timer.day = viewDay;
     const total = modeMs(timer.mode, p);
     const rem = timer.running ? Math.max(0, timer.endAt - Date.now()) : timer.remaining;
     const circ = 2 * Math.PI * 88;
@@ -197,8 +203,8 @@
     const chips = [
       '<span class="chip ' + (day.fase === 'revisao' ? 'gray' : '') + '">' + (day.fase === 'estudo' ? 'Conteúdo novo' : 'Revisão em massa') + '</span>',
       isToday ? '<span class="chip">Hoje</span>' : (day.date > t ? '<span class="chip gray">Dia futuro (adiantando)</span>' : ''),
-      ds.studied ? '<span class="chip">✔ Estudado em ' + fmtBR(St.isoToYmd(ds.studied)) + '</span>' : (late ? '<span class="chip bad">Atrasado</span>' : ''),
-      stats.streak > 1 ? '<span class="chip warn">🔥 ' + stats.streak + ' dias seguidos</span>' : '',
+      ds.studied ? '<span class="chip">' + ic('check', 13) + ' Estudado em ' + fmtBR(St.isoToYmd(ds.studied)) + '</span>' : (late ? '<span class="chip bad">Atrasado</span>' : ''),
+      stats.streak > 1 ? '<span class="chip warn">' + ic('flame', 14) + ' ' + stats.streak + ' dias seguidos</span>' : '',
     ].join(' ');
 
     // roteiro
@@ -225,11 +231,11 @@
     }
 
     let h = '';
-    h += '<div class="card hero">'
-      + '<div class="daynav"><button class="btn sm" data-nav="-1" aria-label="Dia anterior" ' + (viewDay <= 1 ? 'disabled' : '') + '>◀</button>'
+    h += '<div class="card hero">' + heroArt()
+      + '<div class="daynav"><button class="btn sm" data-nav="-1" aria-label="Dia anterior" ' + (viewDay <= 1 ? 'disabled' : '') + '>' + ic('left', 16) + '</button>'
       + '<div class="t"><span class="badge-d ' + (day.fase === 'revisao' ? 'rev' : '') + '">DIA ' + day.n + ' DE ' + D.TOTAL_DAYS + '</span> <span class="muted b small">' + fmtDay(day.date) + '</span>'
       + '<h2 style="margin-top:4px">' + esc(day.titulo) + '</h2></div>'
-      + '<button class="btn sm" data-nav="1" aria-label="Próximo dia" ' + (viewDay >= D.TOTAL_DAYS ? 'disabled' : '') + '>▶</button></div>'
+      + '<button class="btn sm" data-nav="1" aria-label="Próximo dia" ' + (viewDay >= D.TOTAL_DAYS ? 'disabled' : '') + '>' + ic('right', 16) + '</button></div>'
       + '<div class="row" style="margin-top:8px">' + chips + '</div>'
       + '<p class="msg">' + esc(D.MSG[day.n - 1].replace('{nome}', u.name)) + '</p>'
       + (pend > 0 && !(pend === 1 && late && isToday) ? '<div class="note" style="margin-top:10px">Você tem <b>' + pend + ' dia' + (pend > 1 ? 's' : '') + ' pendente' + (pend > 1 ? 's' : '') + '</b>. Sem culpa: faça quando puder e marque como estudado. <button class="btn sm" data-gopend="1" style="margin-left:6px">Ir para o primeiro</button></div>' : '')
@@ -283,7 +289,7 @@
     // anotações + concluir
     h += '<div class="card"><h3>Anotações do dia</h3><textarea id="note" maxlength="600" placeholder="Dúvidas, macetes, o que errou…">' + esc(ds.note || '') + '</textarea>'
       + '<div class="row spread" style="margin-top:12px"><span class="small muted">' + (ds.studied ? 'Dia marcado como estudado.' : 'Estudou? Marque o dia (vale também para dia atrasado).') + '</span>'
-      + (ds.studied ? '<button class="btn" data-studied="0">Desmarcar</button>' : '<button class="btn pri" data-studied="1">✔ Marcar dia como estudado</button>') + '</div></div>';
+      + (ds.studied ? '<button class="btn" data-studied="0">Desmarcar</button>' : '<button class="btn pri" data-studied="1">' + ic('check', 16) + ' Marcar dia como estudado</button>') + '</div></div>';
 
     el.innerHTML = h;
     timerUI();
@@ -310,11 +316,11 @@
       }
       const tot = d.items.reduce((a, i) => a + i.meta, 0);
       const mine = st[d.n];
-      const status = mine ? '<span class="chip">✔ feito</span>' : d.date === t ? '<span class="chip warn">hoje</span>' : d.date < t ? '<span class="chip bad">atrasado</span>' : '<span class="chip gray">a fazer</span>';
+      const status = mine ? '<span class="chip">' + ic('check', 13) + ' feito</span>' : d.date === t ? '<span class="chip warn">hoje</span>' : d.date < t ? '<span class="chip bad">atrasado</span>' : '<span class="chip gray">a fazer</span>';
       h += '<button class="crow ' + d.fase + (d.date === t ? ' today' : '') + '" data-go="' + d.n + '">'
         + '<span class="d"><span class="tiny muted">' + fmtDay(d.date).split(' ')[0] + '</span><b>' + fmtDay(d.date).split(' ')[1] + '</b></span>'
         + '<span><span class="b">Dia ' + d.n + ' · ' + esc(d.titulo) + '</span><br><span class="small muted">' + tot + ' questões' + (d.simulado ? ' · simulado' : '') + '</span></span>'
-        + '<span class="st">' + status + ' ' + D.USERS.map((u) => '<span class="p ' + (St.state.users[u.id].days[d.n] && St.state.users[u.id].days[d.n].studied ? 'on' : '') + '" style="--c:' + u.color + '" title="' + u.name + '"></span>').join('') + '</span></button>';
+        + '<span class="st">' + status + ' ' + USERS().map((u) => '<span class="p ' + (St.state.users[u.id].days[d.n] && St.state.users[u.id].days[d.n].studied ? 'on' : '') + '" style="--c:' + u.color + '" title="' + u.name + '"></span>').join('') + '</span></button>';
     });
     el.innerHTML = h;
   }
@@ -325,17 +331,17 @@
     const el = $('#v-painel');
     const me = meId();
     if (!me) { el.innerHTML = ''; return; }
-    if (!panelUser) panelUser = me;
+    if (!panelUser || !St.profile(panelUser) || St.profile(panelUser).removed) panelUser = me;
     const uid = panelUser;
     const u = userById(uid);
     const s = St.stats(uid);
-    const tabsU = '<div class="row">' + D.USERS.map((x) => '<button class="btn sm" style="' + (x.id === uid ? 'border-color:' + x.color + ';border-width:2px' : '') + '" data-panel="' + x.id + '">' + x.emoji + ' ' + x.name + (x.id === me ? ' (eu)' : '') + '</button>').join('') + '</div>';
+    const tabsU = '<div class="row">' + USERS().map((x) => '<button class="btn sm pbtn" style="' + (x.id === uid ? 'border-color:' + x.color + ';border-width:2px' : '') + '" data-panel="' + x.id + '">' + av(x, 22) + ' ' + x.name + (x.id === me ? ' (eu)' : '') + '</button>').join('') + '</div>';
     const lvlBase = 10 * Math.pow(s.level - 1, 2), lvlNext = 10 * Math.pow(s.level, 2);
     const xpP = Math.round(((s.xp - lvlBase) / (lvlNext - lvlBase)) * 100);
-    let h = '<div class="row spread"><h2>Painel de ' + u.name + '</h2>' + tabsU + '</div>';
+    let h = '<div class="row spread"><h2 class="row">' + av(u, 40) + ' Painel de ' + u.name + '</h2>' + tabsU + '</div>';
     h += '<div class="grid g4">'
       + kpi('Dias estudados', s.studied + '<small class="muted" style="font-size:.9rem">/' + D.TOTAL_DAYS + '</small>')
-      + kpi('Sequência atual', '🔥 ' + s.streak)
+      + kpi('Sequência atual', ic('flame', 28) + ' ' + s.streak)
       + kpi('Questões feitas', s.done)
       + kpi('Acerto geral', s.acc === null ? '—' : Math.round(s.acc * 100) + '%')
       + kpi('Nota estimada na prova', s.est === null ? '—' : s.est.toFixed(1).replace('.', ',') + '<small class="muted" style="font-size:.9rem">/' + (s.estCover === 60 ? '60' : s.estCover + ' pts') + '</small>')
@@ -415,30 +421,29 @@
   function renderRank() {
     killCharts();
     const el = $('#v-rank');
-    const all = D.USERS.map((u) => ({ u, s: St.stats(u.id) })).sort((a, b) => b.s.xp - a.s.xp);
-    const medals = ['🥇', '🥈', '🥉'];
+    const all = USERS().map((u) => ({ u, s: St.stats(u.id) })).sort((a, b) => b.s.xp - a.s.xp);
     const lead = all[0], second = all[1];
     let h = '<div class="row spread"><h2>Ranking da turma</h2></div>';
     if (lead.s.xp > 0) {
       const diff = lead.s.xp - second.s.xp;
-      h += '<div class="card hero"><p class="msg" style="margin-top:0">' + (diff === 0 ? 'Empate técnico no topo! Quem estudar mais um bloco hoje assume a liderança.' : lead.u.emoji + ' <b>' + lead.u.name + '</b> lidera por ' + diff + ' XP. ' + second.u.name + ' ainda alcança, é só estudar hoje!') + '</p></div>';
+      h += '<div class="card hero"><p class="msg" style="margin-top:0">' + (diff === 0 ? 'Empate técnico no topo! Quem estudar mais um bloco hoje assume a liderança.' : av(lead.u, 28) + ' <b>' + lead.u.name + '</b> lidera por ' + diff + ' XP. ' + second.u.name + ' ainda alcança, é só estudar hoje!') + '</p></div>';
     } else h += '<div class="card hero"><p class="msg" style="margin-top:0">A corrida vai começar! Quem marcar o primeiro dia estudado sai na frente.</p></div>';
 
     h += '<div class="pod">' + all.map((x, i) => {
       const s = x.s;
-      return '<div class="pc" style="--c:' + x.u.color + '"><div class="row spread"><span class="medal">' + (s.xp > 0 ? medals[i] : '🏁') + '</span><span class="chip gray">Nível ' + s.level + ' · ' + St.titleOf(s.level) + '</span></div>'
-        + '<h3 style="margin-top:6px">' + x.u.emoji + ' ' + x.u.name + '</h3><div class="big" style="color:' + x.u.color + '">' + s.studied + '<small class="muted" style="font-size:1rem"> dias estudados</small></div>'
-        + '<div class="small" style="margin-top:8px">🔥 sequência ' + s.streak + ' (recorde ' + s.best + ')<br>📝 ' + s.done + ' questões · ' + pctTxt(s.right, s.done) + ' de acerto<br>⏱ ' + s.pomo + ' pomodoros · ⭐ ' + s.xp + ' XP</div></div>';
+      return '<div class="pc" style="--c:' + x.u.color + '"><div class="row spread"><span>' + (s.xp > 0 ? UI.medal(i + 1) : ic('flag', 30)) + '</span><span class="chip gray">Nível ' + s.level + ' · ' + St.titleOf(s.level) + '</span></div>'
+        + '<h3 class="row" style="margin-top:6px">' + av(x.u, 44) + ' ' + x.u.name + '</h3><div class="big" style="color:' + x.u.color + '">' + s.studied + '<small class="muted" style="font-size:1rem"> dias estudados</small></div>'
+        + '<div class="small stl" style="margin-top:8px"><span>' + ic('flame', 16) + ' sequência ' + s.streak + ' (recorde ' + s.best + ')</span><span>' + ic('note', 16) + ' ' + s.done + ' questões · ' + pctTxt(s.right, s.done) + ' de acerto</span><span>' + ic('timer', 16) + ' ' + s.pomo + ' pomodoros</span><span>' + ic('star', 16) + ' ' + s.xp + ' XP</span></div></div>';
     }).join('') + '</div>';
 
     // corrida
     h += '<div class="card"><h3>A corrida dos 45 dias</h3><div class="race" style="margin-top:10px">'
-      + all.map((x) => { const p = Math.min(100, (x.s.studied / D.TOTAL_DAYS) * 100); return '<div><div class="row spread small"><b>' + x.u.name + '</b><span class="muted">' + x.s.studied + ' de ' + D.TOTAL_DAYS + ' dias</span></div><div class="rtrack" style="--c:' + x.u.color + '"><div class="mk" style="left:' + (D.STUDY_DAYS / D.TOTAL_DAYS) * 100 + '%"></div><div class="fill" style="width:' + p + '%"></div><div class="av" style="left:' + Math.max(3, Math.min(97, p)) + '%">' + x.u.emoji + '</div></div></div>'; }).join('')
+      + all.map((x) => { const p = Math.min(100, (x.s.studied / D.TOTAL_DAYS) * 100); return '<div><div class="row spread small"><b>' + x.u.name + '</b><span class="muted">' + x.s.studied + ' de ' + D.TOTAL_DAYS + ' dias</span></div><div class="rtrack" style="--c:' + x.u.color + '"><div class="mk" style="left:' + (D.STUDY_DAYS / D.TOTAL_DAYS) * 100 + '%"></div><div class="fill" style="width:' + p + '%"></div><div class="racer" style="left:' + Math.max(4, Math.min(96, p)) + '%">' + av(x.u, 30) + '</div></div></div>'; }).join('')
       + '</div><p class="tiny muted" style="margin-top:8px">A linha roxa marca o dia 30: fim do conteúdo novo. Depois dela, é revisão e questões.</p></div>';
 
     // mural
     h += '<div class="card"><h3>Mural de dias estudados</h3><div class="mural" style="margin-top:10px">'
-      + D.USERS.map((u) => { const m = St.stats(u.id).studiedMap; return '<div class="mrow"><b class="small">' + u.name + '</b><div class="cells" style="--c:' + u.color + '">' + D.DAYS.map((d) => '<span class="cell ' + (m[d.n] ? 'on' : '') + (d.n === D.STUDY_DAYS ? ' cut' : '') + '" title="Dia ' + d.n + ' · ' + fmtDay(d.date) + (m[d.n] ? ' · estudado' : '') + '"></span>').join('') + '</div></div>'; }).join('')
+      + USERS().map((u) => { const m = St.stats(u.id).studiedMap; return '<div class="mrow"><b class="small">' + u.name + '</b><div class="cells" style="--c:' + u.color + '">' + D.DAYS.map((d) => '<span class="cell ' + (m[d.n] ? 'on' : '') + (d.n === D.STUDY_DAYS ? ' cut' : '') + '" title="Dia ' + d.n + ' · ' + fmtDay(d.date) + (m[d.n] ? ' · estudado' : '') + '"></span>').join('') + '</div></div>'; }).join('')
       + '</div></div>';
 
     h += '<div class="grid g2"><div class="card"><h3>Radar da turma</h3><div class="chartbox tall"><canvas id="c-rr" role="img" aria-label="Radar comparando acertos por área entre Luis, Iris e William"></canvas></div></div>'
@@ -456,12 +461,12 @@
     const ex = Object.keys(D.EIXOS);
     mkChart('c-rr', {
       type: 'radar',
-      data: { labels: ex.map((k) => D.EIXOS[k]), datasets: D.USERS.map((u) => { const s = St.stats(u.id); return { label: u.name, data: ex.map((k) => (s.byEixo[k].done ? Math.round((s.byEixo[k].right / s.byEixo[k].done) * 100) : 0)), borderColor: u.color, backgroundColor: u.color + '22', pointBackgroundColor: u.color, borderWidth: 2 }; }) },
+      data: { labels: ex.map((k) => D.EIXOS[k]), datasets: USERS().map((u) => { const s = St.stats(u.id); return { label: u.name, data: ex.map((k) => (s.byEixo[k].done ? Math.round((s.byEixo[k].right / s.byEixo[k].done) * 100) : 0)), borderColor: u.color, backgroundColor: u.color + '22', pointBackgroundColor: u.color, borderWidth: 2 }; }) },
       options: { scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, backdropColor: 'transparent', showLabelBackdrop: false }, pointLabels: { font: { size: 10 } } } }, plugins: { legend: { position: 'bottom' } } },
     });
     mkChart('c-rd', {
       type: 'bar',
-      data: { labels: Object.keys(D.DISCS).map((k) => D.DISCS[k].short), datasets: D.USERS.map((u) => { const s = St.stats(u.id); return { label: u.name, data: Object.keys(D.DISCS).map((k) => (s.byDisc[k].done ? Math.round((s.byDisc[k].right / s.byDisc[k].done) * 100) : 0)), backgroundColor: u.color, borderRadius: 6 }; }) },
+      data: { labels: Object.keys(D.DISCS).map((k) => D.DISCS[k].short), datasets: USERS().map((u) => { const s = St.stats(u.id); return { label: u.name, data: Object.keys(D.DISCS).map((k) => (s.byDisc[k].done ? Math.round((s.byDisc[k].right / s.byDisc[k].done) * 100) : 0)), backgroundColor: u.color, borderRadius: 6 }; }) },
       options: { scales: { y: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } }, x: { grid: { display: false } } }, plugins: { legend: { position: 'bottom' } } },
     });
   }
@@ -473,7 +478,10 @@
     const S = St.state;
     const sy = St.sync;
     const dot = sy.status === 'ok' ? 'var(--good)' : sy.status === 'error' ? 'var(--bad)' : 'var(--muted)';
-    let h = '<div class="card"><h3>Sincronizar entre os três</h3>'
+    let h = '<div class="card"><h3>Perfis</h3><div class="row" style="margin-top:10px">' + USERS().map((u) => '<span class="pill" style="--c:' + u.color + '">' + av(u, 34) + ' ' + u.name + (u.id === S.me ? ' (eu)' : '') + '</span>').join('') + '</div>'
+      + '<div class="row" style="margin-top:12px"><button class="btn" data-editprof="1">Editar meu perfil</button><button class="btn pri" data-newprof="1">' + ic('plus', 16) + ' Novo perfil</button></div>'
+      + '<p class="small muted" style="margin-top:10px">Quer incluir mais alguém? A pessoa cria o perfil dela aqui (máx. ' + St.MAX_ACTIVE + '). Com o código da turma conectado, o novo perfil aparece para todos. Cada um edita ou exclui só o próprio perfil.</p></div>'
+      + '<div class="card"><h3>Sincronizar entre todos</h3>'
       + '<p class="small muted" style="margin-top:4px">Seus dados <b>sempre</b> são salvos neste aparelho. Para Luis, Iris e William verem o progresso um do outro (em celulares diferentes), os três digitam o <b>mesmo código da turma</b> abaixo. Escolha algo difícil de adivinhar: ele funciona como senha.</p>'
       + '<div class="row" style="margin-top:12px"><input class="field" id="room" style="flex:1;min-width:200px" maxlength="40" placeholder="ex.: luis-iris-will-ibge-x7k2" value="' + esc(S.room) + '" autocomplete="off" autocapitalize="off"><button class="btn pri" id="room-save">Conectar</button></div>'
       + '<p class="small" style="margin-top:10px"><span class="dot" style="background:' + dot + '"></span> ' + esc(sy.msg) + ' <button class="btn sm" id="sync-now" style="margin-left:6px">Sincronizar agora</button></p></div>';
@@ -495,12 +503,67 @@
     const m = $('#modal');
     m.hidden = false;
     m.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-labelledby="pk-t"><h2 id="pk-t">Quem está estudando?</h2><p class="muted small" style="margin-top:4px">Escolha seu perfil. Você pode trocar a qualquer momento no topo da página.</p><div class="pickers">'
-      + D.USERS.map((u) => '<button style="--c:' + u.color + '" data-pick="' + u.id + '"><span style="font-size:1.6rem">' + u.emoji + '</span> ' + u.name + '</button>').join('') + '</div></div>';
+      + USERS().map((u) => '<button style="--c:' + u.color + '" data-pick="' + u.id + '">' + av(u, 52) + '<span>' + u.name + '</span></button>').join('')
+      + (USERS().length < St.MAX_ACTIVE ? '<button class="newp" data-newprof="1">' + ic('plus', 22) + '<span>Novo perfil</span></button>' : '') + '</div></div>';
+  }
+
+  // ---------- editor de perfil ----------
+  let ed = null;
+  const syncName = () => { const n = $('#pf-name'); if (n && ed) ed.name = n.value; };
+  function openEditor(mode) {
+    const me = meId();
+    if (mode === 'edit' && me) { const p = userById(me); ed = { mode, id: me, name: p.name, color: p.color, avatar: Object.assign({}, p.avatar) }; }
+    else {
+      const used = USERS().map((u) => u.color);
+      ed = { mode: 'new', id: null, name: '', color: UI.COLORS.find((c) => used.indexOf(c) < 0) || UI.COLORS[0], avatar: { t: UI.TYPES[Math.floor(Math.random() * UI.TYPES.length)], c: null, s: null } };
+    }
+    renderEditor();
+    setTimeout(() => { const n = $('#pf-name'); if (n) n.focus(); }, 30);
+  }
+  function renderEditor() {
+    const m = $('#modal'); m.hidden = false;
+    const a = ed.avatar; const isP = UI.PEOPLE.indexOf(a.t) >= 0;
+    const sw = (arr, attr, cur) => arr.map((c) => '<button class="swb" style="--s:' + c + '" data-' + attr + '="' + c + '" aria-pressed="' + (cur === c) + '" aria-label="cor ' + c + '"></button>').join('');
+    m.innerHTML = '<div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pf-t"><h2 id="pf-t">' + (ed.mode === 'new' ? 'Novo perfil' : 'Editar meu perfil') + '</h2>'
+      + '<div class="pf-top">' + UI.avatar(a, 96, ed.color) + '<label class="grow small b">Nome<input id="pf-name" class="field" maxlength="16" value="' + esc(ed.name) + '" placeholder="Seu nome" autocomplete="off"></label></div>'
+      + '<h4>Escolha seu personagem</h4><div class="av-grid">'
+      + UI.TYPES.map((t) => '<button class="av-opt" data-avt="' + t + '" aria-pressed="' + (a.t === t) + '" title="' + UI.NAMES[t] + '">' + UI.avatar({ t, c: a.t === t ? a.c : null, s: a.s }, 54, ed.color) + '<span>' + UI.NAMES[t] + '</span></button>').join('') + '</div>'
+      + '<h4>' + (isP ? 'Cor do cabelo / boné' : 'Cor do personagem') + '</h4><div class="sw"><button class="swb auto" data-avc="" aria-pressed="' + (!a.c) + '">Padrão</button>' + sw(UI.SWATCH, 'avc', a.c) + '</div>'
+      + (isP ? '<h4>Tom de pele</h4><div class="sw">' + sw(UI.SKINS, 'avs', a.s) + '</div>' : '')
+      + '<h4>Sua cor no ranking e nos gráficos</h4><div class="sw">' + sw(UI.COLORS, 'pcol', ed.color) + '</div>'
+      + '<div class="row spread" style="margin-top:18px">' + (ed.mode === 'edit' ? '<button class="btn danger sm" data-pfdel="1">Excluir perfil</button>' : '<span></span>')
+      + '<span class="row"><button class="btn" data-pfcancel="1">Cancelar</button><button class="btn pri" data-pfsave="1">Salvar</button></span></div></div>';
+  }
+  function closeEditor() { ed = null; $('#modal').hidden = true; render(); }
+
+  // ---------- extras visuais ----------
+  function heroArt() {
+    let rows = '';
+    for (let i = 0; i < 9; i++) rows += '<path d="M' + (200 + (i - 4) * 12) + ' 120 L' + (60 + i * 38) + ' 160" stroke="var(--row)" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+    return '<svg class="hero-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">'
+      + '<circle class="sun" cx="330" cy="40" r="22" fill="#ffd166"/>'
+      + '<g class="cloud" fill="#fff" opacity=".85"><ellipse cx="230" cy="34" rx="22" ry="8"/><ellipse cx="248" cy="28" rx="14" ry="8"/><ellipse cx="212" cy="30" rx="12" ry="6"/></g>'
+      + '<g class="cloud c2" fill="#fff" opacity=".7"><ellipse cx="120" cy="52" rx="18" ry="6"/><ellipse cx="134" cy="47" rx="11" ry="6"/></g>'
+      + '<path d="M0 118 Q70 78 150 106 T300 98 T400 110 V160 H0Z" fill="var(--hill1)"/>'
+      + '<path d="M0 138 Q100 108 210 128 T400 124 V160 H0Z" fill="var(--hill2)"/>' + rows + '</svg>';
+  }
+  function confetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div'); box.className = 'confetti';
+    const cols = ['#2e9e6b', '#f5b82e', '#2f7de1', '#d6409f', '#7c5cd6', '#e0552b'];
+    for (let i = 0; i < 42; i++) {
+      const p = document.createElement('i');
+      p.style.cssText = '--x:' + Math.round(Math.random() * 100) + '%;--c:' + cols[i % cols.length] + ';--d:' + (Math.random() * 0.5).toFixed(2) + 's;--r:' + Math.round(Math.random() * 360) + 'deg';
+      box.appendChild(p);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
   }
 
   // ---------- render geral ----------
   function render() {
     renderHeader();
+    if (ed) return;
     if (!meId()) { showPicker(); return; }
     $('#modal').hidden = true;
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
@@ -518,6 +581,26 @@
     const t = e.target.closest('button, label');
     if (!t) return;
     const me = meId();
+    if (t.dataset.newprof) { openEditor('new'); return; }
+    if (t.dataset.editprof) { openEditor('edit'); return; }
+    if (ed) {
+      if (t.dataset.avt) { syncName(); if (ed.avatar.t !== t.dataset.avt) ed.avatar = { t: t.dataset.avt, c: null, s: ed.avatar.s }; renderEditor(); return; }
+      if (t.dataset.avc !== undefined) { syncName(); ed.avatar.c = t.dataset.avc || null; renderEditor(); return; }
+      if (t.dataset.avs !== undefined) { syncName(); ed.avatar.s = t.dataset.avs || null; renderEditor(); return; }
+      if (t.dataset.pcol) { syncName(); ed.color = t.dataset.pcol; renderEditor(); return; }
+      if (t.dataset.pfcancel) { closeEditor(); return; }
+      if (t.dataset.pfsave) {
+        syncName();
+        const r = ed.mode === 'new' ? St.addProfile(ed) : St.updateProfile(ed.id, { name: ed.name, color: ed.color, avatar: ed.avatar });
+        if (r.err) { toast(r.err); return; }
+        const wasNew = ed.mode === 'new'; viewDay = null; panelUser = null; ed = null; $('#modal').hidden = true; render();
+        toast(wasNew ? 'Perfil criado! Bons estudos.' : 'Perfil atualizado.'); return;
+      }
+      if (t.dataset.pfdel) {
+        if (window.confirm('Excluir o perfil "' + ed.name + '"? Ele some da lista de todos.')) { St.removeProfile(ed.id); ed = null; $('#modal').hidden = true; viewDay = null; panelUser = null; render(); toast('Perfil excluído.'); }
+        return;
+      }
+    }
     if (t.dataset.pick) { viewDay = null; panelUser = null; St.setMe(t.dataset.pick); toast('Bem-vindo(a), ' + userById(t.dataset.pick).name + '!'); return; }
     if (t.dataset.who) { viewDay = null; panelUser = null; St.setMe(t.dataset.who); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; render(); window.scrollTo({ top: 0 }); return; }
@@ -529,7 +612,8 @@
     if (t.dataset.studied) {
       const on = t.dataset.studied === '1';
       St.setStudied(me, viewDay, on);
-      if (on) toast(D.DAYS[viewDay - 1].date < today() ? 'Dia recuperado! Isso conta pra você.' : 'Dia marcado! Mais um tijolo na aprovação. 🎉');
+      if (on) confetti();
+      if (on) toast(D.DAYS[viewDay - 1].date < today() ? 'Dia recuperado! Isso conta pra você.' : 'Dia marcado! Mais um tijolo na aprovação.');
       return;
     }
     if (t.dataset.dellog) { St.delLog(me, t.dataset.dellog); toast('Registro apagado.'); return; }
@@ -566,9 +650,14 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'room') { e.preventDefault(); $('#room-save').click(); }
+    if (e.key === 'Enter' && e.target.id === 'pf-name') { e.preventDefault(); const b = $('[data-pfsave]'); if (b) b.click(); }
+    if (e.key === 'Escape' && ed) closeEditor();
   });
 
   // ---------- início ----------
+  const TABICON = { hoje: 'target', cron: 'calendar', painel: 'chart', rank: 'trophy', config: 'sliders' };
+  $$('#tabs button').forEach((b) => { b.innerHTML = ic(TABICON[b.dataset.tab], 18) + '<span>' + b.textContent + '</span>'; });
+  $('.logo').innerHTML = ic('check', 22);
   St.load();
   St.onChange((kind) => {
     if (kind === 'sync') { if (tab === 'config') renderConfig(); return; }

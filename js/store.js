@@ -7,15 +7,34 @@
 (function () {
   'use strict';
   const D = window.DATA;
+  const UI = window.UI;
   const KEY = 'ibge-cronograma-v1';
   const BACKUP_KEY = 'ibge-cronograma-v1-backup';
 
   const blankUser = () => ({ logs: [], deleted: [], days: {}, updatedAt: 0 });
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  const ID_RE = /^[a-z0-9-]{2,30}$/;
+  const MAX_ACTIVE = 8, MAX_TOTAL = 12;
+  function sanitizeProfile(p) {
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !ID_RE.test(p.id)) return null;
+    const name = String(p.name || '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!name) return null;
+    const a = p.avatar || {};
+    return {
+      id: p.id, name, color: HEX.test(p.color) ? p.color : '#2f7de1',
+      avatar: { t: UI.TYPES.indexOf(a.t) >= 0 ? a.t : 'fox', c: HEX.test(a.c) ? a.c : null, s: HEX.test(a.s) ? a.s : null },
+      ts: Number(p.ts) || 0, removed: !!p.removed,
+    };
+  }
+  const defaultProfiles = () => D.DEFAULT_PROFILES.map(sanitizeProfile);
   const blankState = () => {
     const users = {};
-    D.USERS.forEach((u) => (users[u.id] = blankUser()));
-    return { me: null, room: '', users, lastSync: 0 };
+    const profiles = defaultProfiles();
+    profiles.forEach((u) => (users[u.id] = blankUser()));
+    return { me: null, room: '', users, profiles, lastSync: 0 };
   };
+  const activeProfiles = () => S.profiles.filter((p) => !p.removed);
+  const profile = (id) => S.profiles.find((p) => p.id === id) || null;
 
   let S = blankState();
   const listeners = [];
@@ -85,10 +104,15 @@
       if (raw) {
         const p = JSON.parse(raw);
         S = blankState();
-        S.me = D.USERS.some((u) => u.id === p.me) ? p.me : null;
+        if (Array.isArray(p.profiles) && p.profiles.length) {
+          const ps = p.profiles.map(sanitizeProfile).filter(Boolean).slice(0, MAX_TOTAL);
+          if (ps.length) S.profiles = ps;
+        }
         S.room = typeof p.room === 'string' ? p.room : '';
         S.lastSync = Number(p.lastSync) || 0;
-        D.USERS.forEach((u) => (S.users[u.id] = sanitizeUser(p.users && p.users[u.id])));
+        S.users = {};
+        S.profiles.forEach((u) => (S.users[u.id] = sanitizeUser(p.users && p.users[u.id])));
+        S.me = activeProfiles().some((u) => u.id === p.me) ? p.me : null;
       }
     } catch (e) {
       console.warn('Falha ao ler dados salvos', e);
@@ -114,7 +138,34 @@
   function onChange(f) { listeners.push(f); }
 
   // ---------- ações ----------
-  function setMe(id) { S.me = id; saveNow(); emit(); pull(); }
+  function setMe(id) { if (!activeProfiles().some((p) => p.id === id)) return; S.me = id; saveNow(); emit(); pull(); }
+  function slug(n) { return n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18) || 'perfil'; }
+  function profilesChanged() { saveNow(); emit(); if (S.room) schedulePush(true); }
+  function addProfile(o) {
+    if (activeProfiles().length >= MAX_ACTIVE) return { err: 'Limite de ' + MAX_ACTIVE + ' perfis.' };
+    if (S.profiles.length >= MAX_TOTAL) return { err: 'Limite de perfis atingido.' };
+    const p = sanitizeProfile({ id: slug(String(o.name || '')) + '-' + Math.random().toString(36).slice(2, 6), name: o.name, color: o.color, avatar: o.avatar, ts: now() });
+    if (!p) return { err: 'Digite um nome para o perfil.' };
+    S.profiles.push(p); S.users[p.id] = blankUser(); S.me = p.id;
+    profilesChanged();
+    return { id: p.id };
+  }
+  function updateProfile(id, o) {
+    const cur = profile(id);
+    if (!cur) return { err: 'Perfil não encontrado.' };
+    const p = sanitizeProfile(Object.assign({}, cur, o, { id, ts: now(), removed: false }));
+    if (!p) return { err: 'Digite um nome para o perfil.' };
+    Object.assign(cur, p);
+    profilesChanged();
+    return { id };
+  }
+  function removeProfile(id) {
+    const cur = profile(id);
+    if (!cur) return;
+    cur.removed = true; cur.ts = now();
+    if (S.me === id) S.me = null;
+    profilesChanged();
+  }
   function setRoom(room) {
     S.room = String(room || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
     sync.status = S.room ? 'idle' : 'local';
@@ -155,11 +206,18 @@
   }
 
   // ---------- backup ----------
-  function exportJSON() { return JSON.stringify({ app: 'cronograma-ibge', v: 1, exportedAt: new Date().toISOString(), users: S.users }, null, 2); }
+  function exportJSON() { return JSON.stringify({ app: 'cronograma-ibge', v: 1, exportedAt: new Date().toISOString(), profiles: S.profiles, users: S.users }, null, 2); }
   function importJSON(text) {
     const p = JSON.parse(text);
     if (!p || !p.users) throw new Error('Arquivo inválido');
-    D.USERS.forEach((u) => {
+    if (Array.isArray(p.profiles)) {
+      p.profiles.map(sanitizeProfile).filter(Boolean).forEach((rp) => {
+        const lp = profile(rp.id);
+        if (!lp) { if (S.profiles.length < MAX_TOTAL) S.profiles.push(rp); } else if (rp.ts > lp.ts) Object.assign(lp, rp);
+      });
+    }
+    S.profiles.forEach((u) => {
+      if (!S.users[u.id]) S.users[u.id] = blankUser();
       if (p.users[u.id]) S.users[u.id] = mergeUser(S.users[u.id], p.users[u.id]);
       S.users[u.id].updatedAt = now();
     });
@@ -168,7 +226,9 @@
   }
 
   // ---------- sincronização ----------
-  function apiUrl() { return '/api/data?room=' + encodeURIComponent(S.room); }
+  function apiUrl() {
+    return '/api/data?room=' + encodeURIComponent(S.room) + '&ids=' + S.profiles.filter((p) => !p.removed).map((p) => p.id).join(',');
+  }
   function setSync(status, msg) { sync.status = status; sync.msg = msg; emit('sync'); }
 
   async function pull(force) {
@@ -181,17 +241,28 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       let needPush = false;
-      const before = JSON.stringify(S.users);
-      D.USERS.forEach((u) => {
-        const remote = j.users && j.users[u.id];
-        if (!remote) { if (u.id === S.me && (S.users[u.id].logs.length || Object.keys(S.users[u.id].days).length)) needPush = true; return; }
-        const merged = mergeUser(S.users[u.id], remote);
-        if (u.id === S.me && JSON.stringify(merged) !== JSON.stringify(sanitizeUser(remote))) needPush = true;
-        S.users[u.id] = merged;
+      const before = JSON.stringify([S.users, S.profiles]);
+      // perfis (cadastro compartilhado)
+      const remoteProfiles = (Array.isArray(j.roster) ? j.roster : []).map(sanitizeProfile).filter(Boolean);
+      const rmap = new Map(remoteProfiles.map((p) => [p.id, p]));
+      remoteProfiles.forEach((rp) => {
+        const lp = profile(rp.id);
+        if (!lp) { if (S.profiles.length < MAX_TOTAL) S.profiles.push(rp); } else if (rp.ts > lp.ts) Object.assign(lp, rp); else if (lp.ts > rp.ts) needPush = true;
+      });
+      S.profiles.forEach((lp) => { if (!rmap.has(lp.id)) needPush = true; });
+      S.profiles.forEach((p) => { if (!S.users[p.id]) S.users[p.id] = blankUser(); });
+      if (S.me && !activeProfiles().some((p) => p.id === S.me)) S.me = null;
+      // progresso de cada pessoa
+      activeProfiles().forEach((p) => {
+        const remote = j.users && j.users[p.id];
+        if (!remote) { const l = S.users[p.id]; if (p.id === S.me && (l.logs.length || Object.keys(l.days).length)) needPush = true; return; }
+        const merged = mergeUser(S.users[p.id], remote);
+        if (p.id === S.me && JSON.stringify(merged) !== JSON.stringify(sanitizeUser(remote))) needPush = true;
+        S.users[p.id] = merged;
       });
       S.lastSync = now();
       saveNow();
-      if (JSON.stringify(S.users) !== before) emit('remote');
+      if (JSON.stringify([S.users, S.profiles]) !== before) emit('remote');
       setSync('ok', 'Sincronizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
       if (needPush || force) schedulePush(true);
     } catch (e) {
@@ -203,12 +274,11 @@
     pushTimer = setTimeout(push, fast ? 200 : 1500);
   }
   async function push() {
-    if (!S.room || !S.me || location.protocol === 'file:') return;
+    if (!S.room || location.protocol === 'file:') return;
     try {
-      const r = await fetch(apiUrl(), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user: S.me, data: S.users[S.me] }),
-      });
+      const body = { roster: S.profiles };
+      if (S.me && S.users[S.me]) { body.user = S.me; body.data = S.users[S.me]; }
+      const r = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (r.status === 501) { setSync('local', 'Banco online não configurado (modo local)'); return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       setSync('ok', 'Sincronizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
@@ -297,7 +367,7 @@
 
   window.Store = {
     get state() { return S; },
-    sync, load, saveNow, onChange, emit, setMe, setRoom, dayState, patchDay, setStudied, addPomo,
+    sync, load, saveNow, onChange, emit, setMe, setRoom, activeProfiles, profile, addProfile, updateProfile, removeProfile, MAX_ACTIVE, dayState, patchDay, setStudied, addPomo,
     addLog, delLog, resetUser, exportJSON, importJSON, pull, push, startAutoSync,
     stats, titleOf, currentDay, firstPending, mergeUser, sanitizeUser, isoToYmd,
   };

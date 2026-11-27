@@ -12,10 +12,11 @@
   const STUDY_DAYS = 30;                         // dias para ver TODO o edital
   const TOTAL_DAYS = 45;                         // 30 de conteúdo + 15 de revisão/questões
 
-  const USERS = [
-    { id: 'luis', name: 'Luis', color: '#2f7de1', emoji: '🦊' },
-    { id: 'iris', name: 'Iris', color: '#d6409f', emoji: '🦋' },
-    { id: 'william', name: 'William', color: '#d9a400', emoji: '🦁' },
+  // Perfis iniciais (cada pessoa pode criar outros pelo site)
+  const DEFAULT_PROFILES = [
+    { id: 'luis', name: 'Luis', color: '#2f7de1', avatar: { t: 'fox' }, ts: 0 },
+    { id: 'iris', name: 'Iris', color: '#d6409f', avatar: { t: 'bunny' }, ts: 0 },
+    { id: 'william', name: 'William', color: '#d9a400', avatar: { t: 'lion' }, ts: 0 },
   ];
 
   const DISCS = {
@@ -369,7 +370,7 @@
 
   window.DATA = {
     START_DATE, EXAM_DATE, HOLIDAYS, STUDY_DAYS, TOTAL_DAYS,
-    USERS, DISCS, EIXOS, TOPICS, TOPIC, TEC, PT, MAT,
+    DEFAULT_PROFILES, DISCS, EIXOS, TOPICS, TOPIC, TEC, PT, MAT,
     DAYS: days, POMO, DAY_TARGET_MIN, MSG,
     metaOf, ymd, parseYmd,
     EDITAL_DATAS: [
