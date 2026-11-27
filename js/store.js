@@ -159,6 +159,15 @@
     profilesChanged();
     return { id };
   }
+  function restoreProfile(id) {
+    const p = profile(id);
+    if (!p) return { err: 'Perfil não encontrado.' };
+    if (activeProfiles().length >= MAX_ACTIVE) return { err: 'Limite de ' + MAX_ACTIVE + ' perfis ativos.' };
+    p.removed = false; p.ts = now();
+    profilesChanged();
+    return { id };
+  }
+  const removedProfiles = () => S.profiles.filter((p) => p.removed);
   function removeProfile(id) {
     const cur = profile(id);
     if (!cur) return;
@@ -367,7 +376,7 @@
 
   window.Store = {
     get state() { return S; },
-    sync, load, saveNow, onChange, emit, setMe, setRoom, activeProfiles, profile, addProfile, updateProfile, removeProfile, MAX_ACTIVE, dayState, patchDay, setStudied, addPomo,
+    sync, load, saveNow, onChange, emit, setMe, setRoom, activeProfiles, profile, addProfile, updateProfile, removeProfile, restoreProfile, removedProfiles, MAX_ACTIVE, dayState, patchDay, setStudied, addPomo,
     addLog, delLog, resetUser, exportJSON, importJSON, pull, push, startAutoSync,
     stats, titleOf, currentDay, firstPending, mergeUser, sanitizeUser, isoToYmd,
   };

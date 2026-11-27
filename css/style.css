@@ -19,6 +19,18 @@
     --hill1:#1d3a2c; --hill2:#16301f; --row:#2c5a40; --sky:#173126;
   }
 }
+:root[data-theme="dark"]{
+    --bg:#0f1512; --card:#18211c; --ink:#e8efe9; --muted:#9aaaa0; --line:#27342d;
+    --brand:#3fbf86; --brand-d:#58d39c; --brand-soft:#173126;
+    --warn:#f0a53c; --warn-soft:#33260f; --bad:#f06a6a; --bad-soft:#3a1c1c; --good:#3fbf86;
+    --luis:#5a9bf0; --iris:#ec63b9; --william:#f0c431;
+    --tec:#3fbf86; --pt:#a08bf0; --mat:#f08a52;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+    --hill1:#1d3a2c; --hill2:#16301f; --row:#2c5a40; --sky:#173126;
+}
+:root{color-scheme:light dark}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -191,6 +203,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .ic{display:inline-block;vertical-align:-3px;flex:none}
 .top{background:linear-gradient(120deg,#17603f,#2e9e6b 62%,#46b987);border-bottom:0;color:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .top{background:linear-gradient(120deg,#0f2a1e,#1b5e41 70%,#237a55)}}
+:root[data-theme="dark"] .top{background:linear-gradient(120deg,#0f2a1e,#1b5e41 70%,#237a55)}
 .top .sub{color:rgba(255,255,255,.85)}
 .logo{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);color:#fff}
 .who{flex-wrap:wrap}
@@ -266,3 +279,52 @@ button:hover>.av svg,.av:hover svg{animation:wiggle .7s ease-in-out}
   .pf-top{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){.av svg,.av .eyes,.hero-art .sun,.hero-art .cloud{animation:none!important}}
+
+/* ======== responsivo + tema + perfis ======== */
+.right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tbtn{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;padding:0}
+.tbtn:hover{background:rgba(255,255,255,.28)}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:8px 14px;font-weight:700;display:flex;gap:6px;align-items:center}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.plist{display:grid;gap:8px;margin-top:10px}
+.prow{display:flex;gap:10px;align-items:center;border:2px solid var(--c,var(--line));border-radius:14px;padding:8px 10px;flex-wrap:wrap}
+.prow .pn{flex:1;min-width:110px;font-weight:700}
+.prow.gone{border-color:var(--line);opacity:.8}
+.hg{display:block}
+.hg>.hc>*+*{margin-top:16px}
+.hg>.hc.side{margin-top:16px}
+.box.wide{max-height:92vh;max-height:92dvh}
+.modal{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+@media (min-width:1000px){
+  .hg{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
+  .hg>.hc.side{margin-top:0}
+}
+@media (min-width:1280px){
+  .wrap,.top-in,.tabs{max-width:1240px}
+  body{font-size:17px}
+}
+@media (max-width:700px){
+  .top-in{padding:8px 12px;gap:8px}
+  .right{width:100%;justify-content:space-between}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:none;background:var(--card);border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;overflow:visible;box-shadow:0 -4px 18px rgba(0,0,0,.12)}
+  .tabs button,.tabs button:hover{flex:1;flex-direction:column;gap:2px;font-size:.68rem;padding:6px 2px;color:var(--muted);border-radius:12px;background:none}
+  .tabs button.on{background:var(--brand-soft);color:var(--brand-d)}
+  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+  .chartbox{height:240px}.chartbox.tall{height:300px}
+  .card{padding:14px;border-radius:18px}
+  .daynav h2{font-size:1.1rem}
+  .row.spread{gap:8px}
+}
+@media (max-width:380px){
+  .reg input[type=number]{width:70px}
+  .who button{padding:2px}
+  .kpi .v{font-size:1.6rem}
+}
+@media (hover:none){.btn:hover{border-color:var(--line)}.btn.pri:hover{background:var(--brand)}}
+
+.grid>*,.hc>*,.chartbox,.pod>*{min-width:0}
+.chartbox canvas{max-width:100%}
+@media (max-width:560px){.g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi .v{font-size:1.5rem}.card.kpi{padding:12px}}

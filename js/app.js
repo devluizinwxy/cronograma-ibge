@@ -64,11 +64,19 @@
 
   // ---------- cabeçalho ----------
   function renderHeader() {
+    themeBtn();
     const diff = Math.round((D.parseYmd(D.EXAM_DATE) - D.parseYmd(today())) / 86400000);
     $('#countdown').textContent = diff > 0 ? 'Faltam ' + diff + ' dias para a prova (31/01/2027)' : diff === 0 ? 'A PROVA É HOJE! Confie no seu preparo.' : 'Prova realizada. Boa sorte no resultado!';
     $('#who').innerHTML = USERS().map((u) =>
       '<button style="--c:' + u.color + '" data-who="' + u.id + '" aria-pressed="' + (meId() === u.id) + '" title="' + u.name + '">' + av(u, 28) + '<span class="wn">' + u.name + '</span></button>').join('')
       + (USERS().length < St.MAX_ACTIVE ? '<button class="addp" data-newprof="1" aria-label="Criar novo perfil" title="Criar novo perfil">' + ic('plus', 16) + '</button>' : '');
+  }
+
+  function themeBtn() {
+    const m = themeMode(); const b = $('#theme');
+    b.innerHTML = ic(m === 'auto' ? 'auto' : m === 'light' ? 'sun' : 'moon', 20);
+    const nome = { auto: 'Automático', light: 'Claro', dark: 'Noturno' }[m];
+    b.title = 'Tema: ' + nome + ' (toque para trocar)'; b.setAttribute('aria-label', 'Tema atual: ' + nome + '. Tocar para trocar.');
   }
 
   // ---------- pomodoro ----------
@@ -241,6 +249,7 @@
       + (pend > 0 && !(pend === 1 && late && isToday) ? '<div class="note" style="margin-top:10px">Você tem <b>' + pend + ' dia' + (pend > 1 ? 's' : '') + ' pendente' + (pend > 1 ? 's' : '') + '</b>. Sem culpa: faça quando puder e marque como estudado. <button class="btn sm" data-gopend="1" style="margin-left:6px">Ir para o primeiro</button></div>' : '')
       + '</div>';
 
+    h += '<div class="hg"><div class="hc">';
     h += '<div class="card"><h3>Roteiro do dia</h3><ol class="steps">' + steps.map((s) => '<li><span>' + s + '</span></li>').join('') + '</ol></div>';
 
     // itens
@@ -276,6 +285,7 @@
     });
     h += '</div>';
 
+    h += '</div><div class="hc side">';
     // pomodoro
     h += '<div class="card"><h3>Pomodoro: escolha o ritmo de hoje</h3>';
     h += '<div class="pomo-opts" style="margin-top:10px">' + D.POMO.map((p) =>
@@ -291,6 +301,7 @@
       + '<div class="row spread" style="margin-top:12px"><span class="small muted">' + (ds.studied ? 'Dia marcado como estudado.' : 'Estudou? Marque o dia (vale também para dia atrasado).') + '</span>'
       + (ds.studied ? '<button class="btn" data-studied="0">Desmarcar</button>' : '<button class="btn pri" data-studied="1">' + ic('check', 16) + ' Marcar dia como estudado</button>') + '</div></div>';
 
+    h += '</div></div>';
     el.innerHTML = h;
     timerUI();
   }
@@ -353,7 +364,7 @@
     h += '<div class="card rpg"><h3>Ficha de personagem</h3><div class="lvl"><div class="n">' + s.level + '<small>NÍVEL</small></div><div style="flex:1"><div class="b">' + St.titleOf(s.level) + '</div><div class="small muted">' + s.xp + ' XP · próximo nível em ' + (lvlNext - s.xp) + ' XP</div><div class="bar xpbar" style="margin-top:6px;--c:' + u.color + '"><i style="width:' + xpP + '%"></i></div></div></div>'
       + '<div class="chartbox tall"><canvas id="c-radar" role="img" aria-label="Gráfico de radar com o nível de acerto em cada área do concurso"></canvas></div>'
       + '<p class="tiny muted">Cada ponta é o % de acerto numa área da prova. Pontilhado = meta de 80%. XP = dias estudados, questões feitas e certas e pomodoros.</p></div>';
-    h += '<div class="card"><h3>Nível de acertos</h3><div class="grid" style="grid-template-columns:1fr 1fr;gap:6px">'
+    h += '<div class="card"><h3>Nível de acertos</h3><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'
       + '<div><div class="chartbox sm"><canvas id="c-p-all" role="img" aria-label="Pizza geral de acertos e erros"></canvas></div><p class="tiny muted" style="text-align:center">Geral</p></div>'
       + Object.keys(D.DISCS).map((k) => '<div><div class="chartbox sm"><canvas id="c-p-' + k + '" role="img" aria-label="Pizza de acertos e erros em ' + D.DISCS[k].name + '"></canvas></div><p class="tiny muted" style="text-align:center">' + D.DISCS[k].short + '</p></div>').join('')
       + '</div></div>';
@@ -478,9 +489,15 @@
     const S = St.state;
     const sy = St.sync;
     const dot = sy.status === 'ok' ? 'var(--good)' : sy.status === 'error' ? 'var(--bad)' : 'var(--muted)';
-    let h = '<div class="card"><h3>Perfis</h3><div class="row" style="margin-top:10px">' + USERS().map((u) => '<span class="pill" style="--c:' + u.color + '">' + av(u, 34) + ' ' + u.name + (u.id === S.me ? ' (eu)' : '') + '</span>').join('') + '</div>'
-      + '<div class="row" style="margin-top:12px"><button class="btn" data-editprof="1">Editar meu perfil</button><button class="btn pri" data-newprof="1">' + ic('plus', 16) + ' Novo perfil</button></div>'
-      + '<p class="small muted" style="margin-top:10px">Quer incluir mais alguém? A pessoa cria o perfil dela aqui (máx. ' + St.MAX_ACTIVE + '). Com o código da turma conectado, o novo perfil aparece para todos. Cada um edita ou exclui só o próprio perfil.</p></div>'
+    const gone = St.removedProfiles();
+    const tm = themeMode();
+    let h = '<div class="card"><h3>Aparência</h3><div class="seg" role="group" aria-label="Tema" style="margin-top:10px">'
+      + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Noturno']].map((x) => '<button data-theme="' + x[0] + '" aria-pressed="' + (tm === x[0]) + '">' + ic(x[0] === 'auto' ? 'auto' : x[0] === 'light' ? 'sun' : 'moon', 16) + ' ' + x[1] + '</button>').join('') + '</div>'
+      + '<p class="small muted" style="margin-top:8px">Automático segue o modo claro/escuro do seu aparelho.</p></div>'
+      + '<div class="card"><h3>Perfis</h3><div class="plist">' + USERS().map((u) => '<div class="prow" style="--c:' + u.color + '">' + av(u, 42) + '<span class="pn">' + u.name + (u.id === S.me ? ' <span class="chip">você</span>' : '') + '</span><button class="btn sm" data-editprof="' + u.id + '">' + ic('pen', 14) + ' Editar</button><button class="btn sm danger" data-delprof="' + u.id + '">Excluir</button></div>').join('') + '</div>'
+      + '<div class="row" style="margin-top:12px"><button class="btn pri" data-newprof="1">' + ic('plus', 16) + ' Novo perfil</button></div>'
+      + (gone.length ? '<h4 style="margin:18px 0 8px;font-size:.9rem" class="muted">Perfis excluídos</h4><div class="plist">' + gone.map((u) => '<div class="prow gone">' + av(u, 36) + '<span class="pn">' + u.name + '</span><button class="btn sm" data-restprof="' + u.id + '">Restaurar</button></div>').join('') + '</div>' : '')
+      + '<p class="small muted" style="margin-top:12px">Máx. ' + St.MAX_ACTIVE + ' perfis ativos. Excluir tira o perfil da lista de todos, mas o progresso fica guardado: dá para restaurar aqui.</p></div>'
       + '<div class="card"><h3>Sincronizar entre todos</h3>'
       + '<p class="small muted" style="margin-top:4px">Seus dados <b>sempre</b> são salvos neste aparelho. Para Luis, Iris e William verem o progresso um do outro (em celulares diferentes), os três digitam o <b>mesmo código da turma</b> abaixo. Escolha algo difícil de adivinhar: ele funciona como senha.</p>'
       + '<div class="row" style="margin-top:12px"><input class="field" id="room" style="flex:1;min-width:200px" maxlength="40" placeholder="ex.: luis-iris-will-ibge-x7k2" value="' + esc(S.room) + '" autocomplete="off" autocapitalize="off"><button class="btn pri" id="room-save">Conectar</button></div>'
@@ -510,9 +527,9 @@
   // ---------- editor de perfil ----------
   let ed = null;
   const syncName = () => { const n = $('#pf-name'); if (n && ed) ed.name = n.value; };
-  function openEditor(mode) {
-    const me = meId();
-    if (mode === 'edit' && me) { const p = userById(me); ed = { mode, id: me, name: p.name, color: p.color, avatar: Object.assign({}, p.avatar) }; }
+  function openEditor(mode, id) {
+    const me = id || meId();
+    if (mode === 'edit' && me && St.profile(me)) { const p = userById(me); ed = { mode, id: me, name: p.name, color: p.color, avatar: Object.assign({}, p.avatar) }; }
     else {
       const used = USERS().map((u) => u.color);
       ed = { mode: 'new', id: null, name: '', color: UI.COLORS.find((c) => used.indexOf(c) < 0) || UI.COLORS[0], avatar: { t: UI.TYPES[Math.floor(Math.random() * UI.TYPES.length)], c: null, s: null } };
@@ -524,7 +541,7 @@
     const m = $('#modal'); m.hidden = false;
     const a = ed.avatar; const isP = UI.PEOPLE.indexOf(a.t) >= 0;
     const sw = (arr, attr, cur) => arr.map((c) => '<button class="swb" style="--s:' + c + '" data-' + attr + '="' + c + '" aria-pressed="' + (cur === c) + '" aria-label="cor ' + c + '"></button>').join('');
-    m.innerHTML = '<div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pf-t"><h2 id="pf-t">' + (ed.mode === 'new' ? 'Novo perfil' : 'Editar meu perfil') + '</h2>'
+    m.innerHTML = '<div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pf-t"><h2 id="pf-t">' + (ed.mode === 'new' ? 'Novo perfil' : 'Editar perfil') + '</h2>'
       + '<div class="pf-top">' + UI.avatar(a, 96, ed.color) + '<label class="grow small b">Nome<input id="pf-name" class="field" maxlength="16" value="' + esc(ed.name) + '" placeholder="Seu nome" autocomplete="off"></label></div>'
       + '<h4>Escolha seu personagem</h4><div class="av-grid">'
       + UI.TYPES.map((t) => '<button class="av-opt" data-avt="' + t + '" aria-pressed="' + (a.t === t) + '" title="' + UI.NAMES[t] + '">' + UI.avatar({ t, c: a.t === t ? a.c : null, s: a.s }, 54, ed.color) + '<span>' + UI.NAMES[t] + '</span></button>').join('') + '</div>'
@@ -535,6 +552,27 @@
       + '<span class="row"><button class="btn" data-pfcancel="1">Cancelar</button><button class="btn pri" data-pfsave="1">Salvar</button></span></div></div>';
   }
   function closeEditor() { ed = null; $('#modal').hidden = true; render(); }
+
+  function askDelete(id) {
+    const p = St.profile(id);
+    if (!p) return;
+    if (!window.confirm('Excluir o perfil "' + p.name + '"?\n\nEle some da lista de todos. O progresso fica guardado e dá para restaurar em Ajustes.')) return;
+    St.removeProfile(id);
+    ed = null; $('#modal').hidden = true; viewDay = null; panelUser = null;
+    render(); toast('Perfil excluído. Restaure em Ajustes se precisar.');
+  }
+
+  // ---------- tema claro / noturno ----------
+  const THEME_KEY = 'ibge-theme';
+  function themeMode() { try { const v = localStorage.getItem(THEME_KEY); return v === 'light' || v === 'dark' ? v : 'auto'; } catch (_) { return 'auto'; } }
+  function setTheme(mode) {
+    const r = document.documentElement;
+    if (mode === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', mode);
+    try { if (mode === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, mode); } catch (_) { /* ignore */ }
+    const dark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#0f2a1e' : '#2e9e6b');
+    render();
+  }
 
   // ---------- extras visuais ----------
   function heroArt() {
@@ -582,7 +620,11 @@
     if (!t) return;
     const me = meId();
     if (t.dataset.newprof) { openEditor('new'); return; }
-    if (t.dataset.editprof) { openEditor('edit'); return; }
+    if (t.dataset.editprof) { openEditor('edit', t.dataset.editprof); return; }
+    if (t.dataset.delprof) { askDelete(t.dataset.delprof); return; }
+    if (t.dataset.restprof) { const r = St.restoreProfile(t.dataset.restprof); toast(r.err || 'Perfil restaurado!'); return; }
+    if (t.dataset.theme) { setTheme(t.dataset.theme); return; }
+    if (t.id === 'theme') { const o = ['auto', 'light', 'dark']; setTheme(o[(o.indexOf(themeMode()) + 1) % 3]); return; }
     if (ed) {
       if (t.dataset.avt) { syncName(); if (ed.avatar.t !== t.dataset.avt) ed.avatar = { t: t.dataset.avt, c: null, s: ed.avatar.s }; renderEditor(); return; }
       if (t.dataset.avc !== undefined) { syncName(); ed.avatar.c = t.dataset.avc || null; renderEditor(); return; }
@@ -593,13 +635,10 @@
         syncName();
         const r = ed.mode === 'new' ? St.addProfile(ed) : St.updateProfile(ed.id, { name: ed.name, color: ed.color, avatar: ed.avatar });
         if (r.err) { toast(r.err); return; }
-        const wasNew = ed.mode === 'new'; viewDay = null; panelUser = null; ed = null; $('#modal').hidden = true; render();
+        const wasNew = ed.mode === 'new'; if (wasNew) { viewDay = null; panelUser = null; } ed = null; $('#modal').hidden = true; render();
         toast(wasNew ? 'Perfil criado! Bons estudos.' : 'Perfil atualizado.'); return;
       }
-      if (t.dataset.pfdel) {
-        if (window.confirm('Excluir o perfil "' + ed.name + '"? Ele some da lista de todos.')) { St.removeProfile(ed.id); ed = null; $('#modal').hidden = true; viewDay = null; panelUser = null; render(); toast('Perfil excluído.'); }
-        return;
-      }
+      if (t.dataset.pfdel) { askDelete(ed.id); return; }
     }
     if (t.dataset.pick) { viewDay = null; panelUser = null; St.setMe(t.dataset.pick); toast('Bem-vindo(a), ' + userById(t.dataset.pick).name + '!'); return; }
     if (t.dataset.who) { viewDay = null; panelUser = null; St.setMe(t.dataset.who); return; }
@@ -658,6 +697,7 @@
   const TABICON = { hoje: 'target', cron: 'calendar', painel: 'chart', rank: 'trophy', config: 'sliders' };
   $$('#tabs button').forEach((b) => { b.innerHTML = ic(TABICON[b.dataset.tab], 18) + '<span>' + b.textContent + '</span>'; });
   $('.logo').innerHTML = ic('check', 22);
+  try { const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = () => { if (themeMode() === 'auto') setTheme('auto'); }; if (mq.addEventListener) mq.addEventListener('change', f); } catch (_) { /* ignore */ }
   St.load();
   St.onChange((kind) => {
     if (kind === 'sync') { if (tab === 'config') renderConfig(); return; }

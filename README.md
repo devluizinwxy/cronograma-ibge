@@ -17,3 +17,7 @@ ajuste os títulos conforme o sumário da apostila oficial da Cesgranrio.
 
 ## Perfis
 O site já vem com Luis, Iris e William. Qualquer pessoa cria um perfil novo pelo botão **+** no topo (nome, personagem animado e cor). Máximo de 8. Com o código da turma conectado (Ajustes), os perfis e o progresso aparecem para todos. Cada um edita ou exclui só o próprio perfil.
+
+## Tema e telas
+Botão no topo (e em Ajustes) alterna Automático / Claro / Noturno, e a escolha fica salva. O layout se adapta: celular (menu fixo embaixo), tablet e desktop (duas colunas no dia).
+Em Ajustes dá para editar ou excluir qualquer perfil; os excluídos podem ser restaurados com o progresso intacto.
